@@ -18,6 +18,7 @@ Two kinds of runtime:
 """
 
 import itertools
+import json
 import os
 import re
 import sys
@@ -232,7 +233,21 @@ def rich_inspect_variables(ctx: Context, args: dict):
         raise DebugError(f"invalid variable name {name!r}")
     value = ctx.evaluate(name, args.get("frameId"))
     data, metadata = get_ipython().display_formatter.format(value)
-    return {"data": data, "metadata": metadata}
+    return {"data": _json_entries(data), "metadata": _json_entries(metadata)}
+
+
+def _json_entries(bundle: dict) -> dict:
+    """The entries of a mime bundle (or its metadata) that can be sent as
+    JSON: a formatter may return any object (e.g. a _repr_mimebundle_ giving
+    an object instead of a string), which the response could not hold."""
+    entries = {}
+    for key, value in bundle.items():
+        try:
+            json.dumps(value)
+        except (TypeError, ValueError):
+            continue
+        entries[key] = value
+    return entries
 
 
 def copy_to_globals(ctx: Context, args: dict):
